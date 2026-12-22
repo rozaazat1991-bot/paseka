@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -32,21 +33,7 @@ jobs:
       - name: Generate strict hive icon
         run: |
           pip install pillow
-          python3 -c "
-          import math
-          from PIL import Image, ImageDraw
-          img = Image.new('RGBA', (512, 512), (28, 38, 48, 255))
-          d = ImageDraw.Draw(img)
-          cx, cy, r = 256, 256, 210
-          pts = [(cx + r * math.cos(math.radians(60 * i - 30)), cy + r * math.sin(math.radians(60 * i - 30))) for i in range(6)]
-          d.polygon(pts, outline=(235, 175, 45, 255), width=16)
-          d.polygon([(145, 195), (256, 135), (367, 195)], fill=(235, 175, 45, 255))
-          d.rectangle([165, 208, 347, 268], fill=(235, 175, 45, 255))
-          d.rectangle([165, 282, 347, 342], fill=(235, 175, 45, 255))
-          d.rectangle([226, 322, 286, 342], fill=(28, 38, 48, 255))
-          d.rectangle([152, 354, 360, 372], fill=(180, 195, 210, 255))
-          img.save('icon.png')
-          "
+          python3 -c "import math; from PIL import Image, ImageDraw; img = Image.new('RGBA', (512, 512), (28, 38, 48, 255)); d = ImageDraw.Draw(img); pts = [(256 + 210 * math.cos(math.radians(60 * i - 30)), 256 + 210 * math.sin(math.radians(60 * i - 30))) for i in range(6)]; d.polygon(pts, outline=(235, 175, 45, 255), width=16); d.polygon([(145, 195), (256, 135), (367, 195)], fill=(235, 175, 45, 255)); d.rectangle([165, 208, 347, 268], fill=(235, 175, 45, 255)); d.rectangle([165, 282, 347, 342], fill=(235, 175, 45, 255)); d.rectangle([226, 322, 286, 342], fill=(28, 38, 48, 255)); d.rectangle([152, 354, 360, 372], fill=(180, 195, 210, 255)); img.save('icon.png')"
 
       - name: Install Buildozer and Cython
         run: |
