@@ -1,6 +1,7 @@
 import os
 import sqlite3
 import shutil
+import traceback
 from datetime import datetime
 from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
@@ -198,51 +199,55 @@ class PasekaDB:
 
 class PasekaApp(App):
     def build(self):
-        self.title = "Журнал пасеки (100)"
-        data_dir = self.user_data_dir
-        os.makedirs(data_dir, exist_ok=True)
-        self.db_path = os.path.join(data_dir, "paseka_100.db")
-        self.db = PasekaDB(self.db_path)
-        self.selected_cell = 1
+        try:
+            self.title = "Журнал пасеки (100)"
+            data_dir = self.user_data_dir
+            os.makedirs(data_dir, exist_ok=True)
+            self.db_path = os.path.join(data_dir, "paseka_100_v2.db")
+            self.db = PasekaDB(self.db_path)
+            self.selected_cell = 1
 
-        root = StyledBox(bg_color=C_BG, orientation="vertical", padding=dp(8), spacing=dp(6))
+            root = StyledBox(bg_color=C_BG, orientation="vertical", padding=dp(8), spacing=dp(6))
 
-        header = StyledBox(bg_color=C_HEADER, size_hint_y=None, height=dp(46), padding=[dp(10), 0])
-        header.add_widget(Label(
-            text="ЖУРНАЛ ПАСЕКИ (100)",
-            bold=True,
-            font_size="18sp",
-            color=C_TEXT_LIGHT,
-            halign="left",
-            valign="middle"
-        ))
-        root.add_widget(header)
+            header = StyledBox(bg_color=C_HEADER, size_hint_y=None, height=dp(46), padding=[dp(10), 0])
+            header.add_widget(Label(
+                text="ЖУРНАЛ ПАСЕКИ (100)",
+                bold=True,
+                font_size="18sp",
+                color=C_TEXT_LIGHT,
+                halign="left",
+                valign="middle"
+            ))
+            root.add_widget(header)
 
-        tabs = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
-        self.btn_tab_grid = FlatButton(text="Обзор (100)", bg_color=C_TAB_ACTIVE, font_size="15sp")
-        self.btn_tab_hive = FlatButton(text="Улей", bg_color=C_TAB_INACTIVE, font_size="15sp")
-        self.btn_tab_omsh = FlatButton(text="Омшаник", bg_color=C_TAB_INACTIVE, font_size="15sp")
+            tabs = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
+            self.btn_tab_grid = FlatButton(text="Обзор (100)", bg_color=C_TAB_ACTIVE, font_size="15sp")
+            self.btn_tab_hive = FlatButton(text="Улей", bg_color=C_TAB_INACTIVE, font_size="15sp")
+            self.btn_tab_omsh = FlatButton(text="Омшаник", bg_color=C_TAB_INACTIVE, font_size="15sp")
 
-        self.btn_tab_grid.bind(on_release=lambda x: self.switch_tab("grid"))
-        self.btn_tab_hive.bind(on_release=lambda x: self.switch_tab("hive"))
-        self.btn_tab_omsh.bind(on_release=lambda x: self.switch_tab("omsh"))
+            self.btn_tab_grid.bind(on_release=lambda x: self.switch_tab("grid"))
+            self.btn_tab_hive.bind(on_release=lambda x: self.switch_tab("hive"))
+            self.btn_tab_omsh.bind(on_release=lambda x: self.switch_tab("omsh"))
 
-        tabs.add_widget(self.btn_tab_grid)
-        tabs.add_widget(self.btn_tab_hive)
-        tabs.add_widget(self.btn_tab_omsh)
-        root.add_widget(tabs)
+            tabs.add_widget(self.btn_tab_grid)
+            tabs.add_widget(self.btn_tab_hive)
+            tabs.add_widget(self.btn_tab_omsh)
+            root.add_widget(tabs)
 
-        self.content = BoxLayout(orientation="vertical")
-        root.add_widget(self.content)
+            self.content = BoxLayout(orientation="vertical")
+            root.add_widget(self.content)
 
-        footer = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
-        btn_backup = FlatButton(text="Резервная копия базы", bg_color=C_TAB_INACTIVE, font_size="14sp")
-        btn_backup.bind(on_release=self.make_backup)
-        footer.add_widget(btn_backup)
-        root.add_widget(footer)
+            footer = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
+            btn_backup = FlatButton(text="Резервная копия базы", bg_color=C_TAB_INACTIVE, font_size="14sp")
+            btn_backup.bind(on_release=self.make_backup)
+            footer.add_widget(btn_backup)
+            root.add_widget(footer)
 
-        self.switch_tab("grid")
-        return root
+            self.switch_tab("grid")
+            return root
+        except Exception:
+            err = traceback.format_exc()
+            return Label(text=f"Ошибка запуска:\n{err}", color=(1, 0, 0, 1))
 
     def switch_tab(self, tab_name):
         self.btn_tab_grid.background_color = C_TAB_ACTIVE if tab_name == "grid" else C_TAB_INACTIVE
@@ -486,11 +491,4 @@ class PasekaApp(App):
 
         popup = Popup(title=f"Омшаник — Место #{slot_id}", content=box, size_hint=(0.88, 0.48))
 
-        def save_slot(instance):
-            f_val = int(inp_f.text) if inp_f.text.strip().isdigit() else 0
-            if inp_h.text.strip():
-                self.db.save_omshanik_slot(slot_id, inp_h.text, f_val)
-            else:
-                self.db.clear_omshanik_slot(slot_id)
-            popup.dismiss()
-            self
+    
