@@ -1,3 +1,5 @@
+
+          
 name: Build Android APK
 
 on:
@@ -58,7 +60,7 @@ jobs:
           buildozer init
           sed -i 's/title = My Application/title = Paseka 100/g' buildozer.spec
           sed -i 's/package.name = myapp/package.name = paseka100/g' buildozer.spec
-          sed -i 's|.*icon.filename =.*|icon.filename = %(source.dir)s/icon.png|g' buildozer.spec
+          sed -i 's|^#.*icon.filename =.*|icon.filename = %(source.dir)s/icon.png|g' buildozer.spec
           sed -i 's/android.archs = arm64-v8a, armeabi-v7a/android.archs = arm64-v8a/g' buildozer.spec
           sed -i 's/.*android.ndk =.*/android.ndk = 25b/g' buildozer.spec
           sed -i 's/.*android.build_tools =.*/android.build_tools = 34.0.0/g' buildozer.spec
