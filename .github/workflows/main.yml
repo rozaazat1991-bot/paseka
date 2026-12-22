@@ -32,7 +32,7 @@ jobs:
       - name: Install Buildozer and Cython
         run: |
           pip install --upgrade pip "setuptools<70.0.0" wheel
-          pip install git+https://github.com "cython==0.29.36"
+          pip install buildozer "cython==0.29.36"
 
       - name: Initialize and configure buildozer.spec
         run: |
