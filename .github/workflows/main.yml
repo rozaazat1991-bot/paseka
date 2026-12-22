@@ -39,20 +39,27 @@ jobs:
           buildozer init
           sed -i 's/title = My Application/title = Paseka 100/g' buildozer.spec
           sed -i 's/package.name = myapp/package.name = paseka100/g' buildozer.spec
+          sed -i 's/package.domain = org.test/package.domain = ru.rozaazat/g' buildozer.spec
           sed -i 's/android.archs = arm64-v8a, armeabi-v7a/android.archs = arm64-v8a/g' buildozer.spec
           sed -i 's/.*android.ndk =.*/android.ndk = 25b/g' buildozer.spec
           sed -i 's/.*android.build_tools =.*/android.build_tools = 34.0.0/g' buildozer.spec
           sed -i 's/.*android.api =.*/android.api = 34/g' buildozer.spec
           sed -i 's/# android.accept_sdk_license = False/android.accept_sdk_license = True/g' buildozer.spec
 
-      - name: Build APK with Buildozer
+      - name: Build and Sign Release APK
         run: |
-          buildozer -v android debug
+          buildozer -v android release
+          keytool -genkey -v -keystore paseka100.keystore -alias paseka100_key -keyalg RSA -keysize 2048 -validity 10000 -storepass paseka2026 -keypass paseka2026 -dname "CN=Paseka100, O=Paseka100, C=RU"
+          UNSIGNED_APK=$(ls bin/*-release-unsigned.apk | head -n 1)
+          ~/.buildozer/android/platform/android-sdk/build-tools/34.0.0/zipalign -v -p 4 "$UNSIGNED_APK" bin/paseka100-aligned.apk
+          ~/.buildozer/android/platform/android-sdk/build-tools/34.0.0/apksigner sign --ks paseka100.keystore --ks-key-alias paseka100_key --ks-pass pass:paseka2026 --key-pass pass:paseka2026 --out bin/paseka100-rustore.apk bin/paseka100-aligned.apk
 
       - name: Upload APK artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: paseka100-apk
-          path: bin/*.apk
-          
+          name: paseka100-rustore
+          path: |
+            bin/paseka100-rustore.apk
+            paseka100.keystore
+            
