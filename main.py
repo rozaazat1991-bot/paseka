@@ -43,13 +43,26 @@ QUEEN_COLORS = {
 
 STATUS_LIST = [
     "Норма",
-    "Требует осмотра",
-    "Маточники / Роевое",
+    "Аскосфероз",
     "Безматочная",
-    "Слабая семья",
+    "Маточники / Роевое",
     "Лечение",
+    "Требует осмотра",
+    "Слабая семья",
+    "Подкормка",
     "Медовик",
 ]
+
+STATUS_COLORS = {
+    "Аскосфероз": (0.96, 0.46, 0.46, 1),
+    "Безматочная": (0.96, 0.46, 0.46, 1),
+    "Маточники / Роевое": (0.96, 0.52, 0.46, 1),
+    "Лечение": (0.96, 0.50, 0.50, 1),
+    "Требует осмотра": (0.98, 0.86, 0.42, 1),
+    "Слабая семья": (0.98, 0.84, 0.48, 1),
+    "Подкормка": (0.98, 0.88, 0.52, 1),
+    "Медовик": (0.56, 0.82, 0.98, 1),
+}
 
 class StyledBox(BoxLayout):
     def __init__(self, bg_color=C_BG, **kwargs):
@@ -263,11 +276,14 @@ class PasekaApp(App):
 
         for cell_id, hive_num, queen_year, queen_color, status, notes, updated_at in hives:
             if hive_num:
-                bg = QUEEN_COLORS.get(queen_color, C_CARD_USED)
-                if queen_color == "Без метки":
+                if status in STATUS_COLORS:
+                    bg = STATUS_COLORS[status]
+                elif queen_color != "Без метки" and queen_color in QUEEN_COLORS:
+                    bg = QUEEN_COLORS[queen_color]
+                else:
                     bg = C_CARD_USED
                 yr = f" ({queen_year})" if queen_year else ""
-                st = status if status != "Норма" else "Норма"
+                st = status if status else "Норма"
                 txt = f"Место #{cell_id}\nУлей №{hive_num}{yr}\n{st}"
             else:
                 bg = C_CARD_FREE
@@ -477,36 +493,4 @@ class PasekaApp(App):
             else:
                 self.db.clear_omshanik_slot(slot_id)
             popup.dismiss()
-            self.switch_tab("omsh")
-
-        def clear_slot(instance):
-            self.db.clear_omshanik_slot(slot_id)
-            popup.dismiss()
-            self.switch_tab("omsh")
-
-        btn_ok.bind(on_release=save_slot)
-        btn_del.bind(on_release=clear_slot)
-        popup.open()
-
-    def make_backup(self, instance):
-        try:
-            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-            b_path = os.path.join(self.user_data_dir, f"paseka100_backup_{ts}.db")
-            shutil.copy2(self.db_path, b_path)
-            self.show_msg("Резервная копия", f"Копия базы создана:\n{b_path}")
-        except Exception as e:
-            self.show_msg("Ошибка", str(e))
-
-    def show_msg(self, title, text):
-        box = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(10))
-        lbl = Label(text=text, color=C_TEXT_LIGHT, font_size="15sp")
-        lbl.bind(size=lambda instance, val: setattr(instance, "text_size", (val[0] - dp(10), None)))
-        btn = FlatButton(text="OK", bg_color=C_BTN_PRIMARY, size_hint_y=None, height=dp(42))
-        box.add_widget(lbl)
-        box.add_widget(btn)
-        popup = Popup(title=title, content=box, size_hint=(0.85, 0.42))
-        btn.bind(on_release=popup.dismiss)
-        popup.open()
-
-if __name__ == "__main__":
-    PasekaApp().run()
+            self
