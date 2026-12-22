@@ -32,7 +32,7 @@ jobs:
       - name: Install Buildozer and Cython
         run: |
           pip install --upgrade pip setuptools wheel
-          pip install buildozer "cython==0.29.36"
+          pip install "buildozer==1.5.0" "cython==0.29.36"
 
       - name: Initialize and configure buildozer.spec
         run: |
@@ -41,6 +41,8 @@ jobs:
           sed -i 's/package.name = myapp/package.name = paseka/g' buildozer.spec
           sed -i 's/android.archs = arm64-v8a, armeabi-v7a/android.archs = arm64-v8a/g' buildozer.spec
           sed -i 's/.*android.ndk =.*/android.ndk = 25b/g' buildozer.spec
+          sed -i 's/.*android.build_tools =.*/android.build_tools = 34.0.0/g' buildozer.spec
+          sed -i 's/.*android.api =.*/android.api = 34/g' buildozer.spec
           sed -i 's/# android.accept_sdk_license = False/android.accept_sdk_license = True/g' buildozer.spec
 
       - name: Build APK with Buildozer
