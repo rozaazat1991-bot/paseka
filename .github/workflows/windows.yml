@@ -24,8 +24,11 @@ jobs:
           pip install kivy pyinstaller
 
       - name: Build Windows EXE
+        env:
+          KIVY_GL_BACKEND: angle_sdl2
+          SDL_VIDEODRIVER: dummy
         run: |
-          pyinstaller --onefile --windowed --name "Paseka_App" main.py
+          pyinstaller --onefile --windowed --collect-all kivy --name "Paseka_App" main.py
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
