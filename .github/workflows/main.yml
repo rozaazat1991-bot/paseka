@@ -1,4 +1,4 @@
-name: Build Signed Release AAB
+name: Build Paseka with Custom Icon
 
 on:
   push:
@@ -29,34 +29,38 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3-pip build-essential git python3 python3-dev libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libportmidi-dev zlib1g-dev autoconf automake libtool pkg-config cmake libffi-dev libssl-dev unzip zip
 
-      - name: Install Buildozer and Cython
+      - name: Install Buildozer, Cython and Pillow
         run: |
           pip install --upgrade pip setuptools wheel
-          pip install "buildozer==1.5.0" "cython==0.29.36"
+          pip install "buildozer==1.5.0" "cython==0.29.36" "pillow"
 
-      - name: Generate Release Keystore and Build Signed AAB
+      - name: Prepare Icon and Build APK + Signed AAB
         run: |
+          python3 -c "from PIL import Image; Image.open('icon.png').convert('RGBA').resize((512, 512)).save('icon.png')"
           keytool -genkey -v -keystore release.keystore -alias paseka_key -keyalg RSA -keysize 2048 -validity 10000 -storepass paseka2026 -keypass paseka2026 -dname "CN=Paseka Developer, OU=Apiary, O=Paseka, L=Meleuz, S=Bashkortostan, C=RU"
           buildozer init
           sed -i 's/title = My Application/title = Paseka 100/g' buildozer.spec
           sed -i 's/package.name = myapp/package.name = paseka100/g' buildozer.spec
           sed -i 's/package.domain = org.test/package.domain = ru.paseka.app/g' buildozer.spec
+          sed -i 's|#icon.filename = %(source.dir)s/data/icon.png|icon.filename = %(source.dir)s/icon.png|g' buildozer.spec
           sed -i 's/android.archs = arm64-v8a, armeabi-v7a/android.archs = arm64-v8a/g' buildozer.spec
           sed -i 's/.*android.ndk =.*/android.ndk = 25b/g' buildozer.spec
           sed -i 's/.*android.build_tools =.*/android.build_tools = 34.0.0/g' buildozer.spec
           sed -i 's/.*android.api =.*/android.api = 34/g' buildozer.spec
           sed -i 's/# android.accept_sdk_license = False/android.accept_sdk_license = True/g' buildozer.spec
+          buildozer -v android debug
           buildozer -v android release
           AAB_FILE=$(ls bin/*-release.aab | head -n 1)
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 -keystore release.keystore -storepass paseka2026 -keypass paseka2026 "$AAB_FILE" paseka_key
           cp "$AAB_FILE" bin/paseka100-1.0-signed-release.aab
 
-      - name: Upload Signed AAB and Keystore
+      - name: Upload Artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: paseka100-release-package
+          name: paseka100-with-icon
           path: |
+            bin/*.apk
             bin/*-signed-release.aab
             release.keystore
             
