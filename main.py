@@ -1,4 +1,298 @@
-    # --- ВКЛАДКА ОМШАНИК (КАК НА ФОТО: ТЕМПЕРАТУРА + ИСТОРИЯ + СЕТКА 100 МЕСТ) ---
+import os
+import csv
+import sqlite3
+from datetime import datetime
+from kivy.app import App
+from kivy.core.window import Window
+from kivy.graphics import Color, Rectangle
+from kivy.metrics import dp, sp
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.label import Label
+from kivy.uix.popup import Popup
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.spinner import Spinner
+from kivy.uix.textinput import TextInput
+
+Window.clearcolor = (0.94, 0.95, 0.96, 1)
+
+STATUS_COLORS = {
+    "Норма": (0.76, 0.91, 0.78, 1),
+    "Медовик": (0.72, 0.87, 0.97, 1),
+    "Требует осмотра": (0.99, 0.85, 0.42, 1),
+    "Аскосфероз": (0.95, 0.47, 0.47, 1),
+    "Безматочная": (0.95, 0.47, 0.47, 1),
+    "Слабая": (0.99, 0.85, 0.42, 1),
+    "Свободно": (0.87, 0.89, 0.91, 1),
+}
+
+STATUS_LIST = [
+    "Норма",
+    "Медовик",
+    "Требует осмотра",
+    "Аскосфероз",
+    "Безматочная",
+    "Слабая",
+]
+
+class PasekaApp(App):
+    def build(self):
+        self.title = "Paseka 100"
+        self.current_tab = "overview"
+        self.selected_slot = 1
+        self.db_path = os.path.join(self.user_data_dir, "paseka_100.db")
+        self.init_db()
+
+        root = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(8))
+
+        header_btn = Button(
+            text="ЖУРНАЛ ПАСЕКИ (100)",
+            size_hint_y=None,
+            height=dp(52),
+            background_normal="",
+            background_color=(0.18, 0.34, 0.49, 1),
+            color=(1, 1, 1, 1),
+            bold=True,
+            font_size=sp(19),
+        )
+        header_btn.bind(on_release=self.open_notes_popup)
+        root.add_widget(header_btn)
+
+        tabs_box = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+        self.btn_tab_overview = Button(text="Обзор (100)", background_normal="", bold=True, font_size=sp(16))
+        self.btn_tab_hive = Button(text="Улей", background_normal="", bold=True, font_size=sp(16))
+        self.btn_tab_winter = Button(text="Омшаник", background_normal="", bold=True, font_size=sp(16))
+
+        self.btn_tab_overview.bind(on_release=lambda *_: self.switch_tab("overview"))
+        self.btn_tab_hive.bind(on_release=lambda *_: self.switch_tab("hive"))
+        self.btn_tab_winter.bind(on_release=lambda *_: self.switch_tab("winter"))
+
+        tabs_box.add_widget(self.btn_tab_overview)
+        tabs_box.add_widget(self.btn_tab_hive)
+        tabs_box.add_widget(self.btn_tab_winter)
+        root.add_widget(tabs_box)
+
+        self.content_area = BoxLayout(orientation="vertical", spacing=dp(6))
+        root.add_widget(self.content_area)
+
+        backup_btn = Button(
+            text="Резервная копия базы",
+            size_hint_y=None,
+            height=dp(48),
+            background_normal="",
+            background_color=(0.35, 0.42, 0.48, 1),
+            color=(1, 1, 1, 1),
+            bold=True,
+            font_size=sp(16),
+        )
+        backup_btn.bind(on_release=self.export_backup)
+        root.add_widget(backup_btn)
+
+        self.switch_tab("overview")
+        return root
+
+    def get_conn(self):
+        return sqlite3.connect(self.db_path)
+
+    def init_db(self):
+        conn = self.get_conn()
+        c = conn.cursor()
+        c.execute(
+            """
+            CREATE TABLE IF NOT EXISTS hives (
+                slot INTEGER PRIMARY KEY,
+                hive_num TEXT,
+                queen_year TEXT,
+                status TEXT,
+                comment TEXT DEFAULT ''
+            )
+            """
+        )
+        c.execute(
+            """
+            CREATE TABLE IF NOT EXISTS winter_slots (
+                w_slot INTEGER PRIMARY KEY,
+                hive_num TEXT DEFAULT '',
+                frames INTEGER DEFAULT 0
+            )
+            """
+        )
+        c.execute(
+            """
+            CREATE TABLE IF NOT EXISTS winter_temp (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                temp_val TEXT NOT NULL,
+                recorded_at TEXT NOT NULL
+            )
+            """
+        )
+        c.execute(
+            """
+            CREATE TABLE IF NOT EXISTS notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                note_date TEXT NOT NULL,
+                note_text TEXT NOT NULL
+            )
+            """
+        )
+        for i in range(1, 101):
+            c.execute("INSERT OR IGNORE INTO hives (slot, hive_num, queen_year, status, comment) VALUES (?, '', '', 'Свободно', '')", (i,))
+            c.execute("INSERT OR IGNORE INTO winter_slots (w_slot, hive_num, frames) VALUES (?, '', 0)", (i,))
+        conn.commit()
+        conn.close()
+
+    def update_tab_styles(self):
+        active_col = (0.20, 0.60, 0.36, 1)
+        inactive_col = (0.35, 0.42, 0.48, 1)
+        self.btn_tab_overview.background_color = active_col if self.current_tab == "overview" else inactive_col
+        self.btn_tab_hive.background_color = active_col if self.current_tab == "hive" else inactive_col
+        self.btn_tab_winter.background_color = active_col if self.current_tab == "winter" else inactive_col
+
+    def switch_tab(self, tab_name):
+        self.current_tab = tab_name
+        self.update_tab_styles()
+        self.content_area.clear_widgets()
+        if tab_name == "overview":
+            self.build_overview_tab()
+        elif tab_name == "hive":
+            self.build_hive_tab()
+        elif tab_name == "winter":
+            self.build_winter_tab()
+
+    # --- ВКЛАДКА ОБЗОР (100) ---
+    def build_overview_tab(self):
+        conn = self.get_conn()
+        rows = conn.execute("SELECT slot, hive_num, queen_year, status FROM hives ORDER BY slot ASC").fetchall()
+        conn.close()
+
+        occupied = sum(1 for r in rows if r[1].strip() != "")
+        counter_lbl = Label(
+            text=f"Занято: {occupied} из 100",
+            size_hint_y=None,
+            height=dp(36),
+            color=(0.1, 0.12, 0.15, 1),
+            bold=True,
+            font_size=sp(16),
+        )
+        with counter_lbl.canvas.before:
+            Color(0.87, 0.89, 0.91, 1)
+            rect = Rectangle(pos=counter_lbl.pos, size=counter_lbl.size)
+        counter_lbl.bind(pos=lambda inst, val: setattr(rect, "pos", val), size=lambda inst, val: setattr(rect, "size", val))
+        self.content_area.add_widget(counter_lbl)
+
+        scroll = ScrollView()
+        grid = GridLayout(cols=3, spacing=dp(6), size_hint_y=None, row_default_height=dp(96), row_force_default=True)
+        grid.bind(minimum_height=grid.setter("height"))
+
+        for slot, h_num, q_year, status in rows:
+            if h_num.strip() == "":
+                txt = f"Место #{slot}\n— свободно —"
+                bg = STATUS_COLORS["Свободно"]
+            else:
+                yr_part = f" ({q_year})" if q_year.strip() else ""
+                txt = f"Место #{slot}\nУлей №{h_num}{yr_part}\n{status}"
+                bg = STATUS_COLORS.get(status, STATUS_COLORS["Норма"])
+
+            btn = Button(
+                text=txt,
+                background_normal="",
+                background_color=bg,
+                color=(0.08, 0.1, 0.12, 1),
+                bold=True,
+                font_size=sp(13.5),
+                halign="center",
+                valign="middle",
+            )
+            btn.bind(size=lambda inst, val: setattr(inst, "text_size", (val[0] - dp(8), None)))
+            btn.bind(on_release=lambda inst, s=slot: self.open_slot_for_edit(s))
+            grid.add_widget(btn)
+
+        scroll.add_widget(grid)
+        self.content_area.add_widget(scroll)
+
+    def open_slot_for_edit(self, slot):
+        self.selected_slot = slot
+        self.switch_tab("hive")
+
+    # --- ВКЛАДКА УЛЕЙ ---
+    def build_hive_tab(self):
+        conn = self.get_conn()
+        h_num, q_year, status, comment = conn.execute(
+            "SELECT hive_num, queen_year, status, comment FROM hives WHERE slot=?", (self.selected_slot,)
+        ).fetchone()
+        conn.close()
+
+        scroll = ScrollView()
+        form = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(6), size_hint_y=None)
+        form.bind(minimum_height=form.setter("height"))
+
+        form.add_widget(Label(
+            text=f"Карточка: Место #{self.selected_slot}",
+            size_hint_y=None,
+            height=dp(36),
+            color=(0.12, 0.22, 0.35, 1),
+            bold=True,
+            font_size=sp(18),
+        ))
+
+        form.add_widget(self._field_label("Номер улья:"))
+        self.inp_hive_num = TextInput(text=h_num, multiline=False, size_hint_y=None, height=dp(44), font_size=sp(16))
+        form.add_widget(self.inp_hive_num)
+
+        form.add_widget(self._field_label("Год матки (например, 2026):"))
+        self.inp_queen_year = TextInput(text=q_year, multiline=False, size_hint_y=None, height=dp(44), font_size=sp(16))
+        form.add_widget(self.inp_queen_year)
+
+        form.add_widget(self._field_label("Состояние / статус семьи:"))
+        self.spn_status = Spinner(
+            text=status if status in STATUS_LIST else "Норма",
+            values=STATUS_LIST,
+            size_hint_y=None,
+            height=dp(46),
+            font_size=sp(16),
+            background_normal="",
+            background_color=(0.24, 0.45, 0.65, 1),
+        )
+        form.add_widget(self.spn_status)
+
+        form.add_widget(self._field_label("Заметка по осмотру улья:"))
+        self.inp_comment = TextInput(text=comment, multiline=True, size_hint_y=None, height=dp(100), font_size=sp(15))
+        form.add_widget(self.inp_comment)
+
+        btn_row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        save_btn = Button(text="Сохранить", background_normal="", background_color=(0.20, 0.60, 0.36, 1), bold=True, font_size=sp(16))
+        clear_btn = Button(text="Освободить место", background_normal="", background_color=(0.82, 0.30, 0.30, 1), bold=True, font_size=sp(15))
+        save_btn.bind(on_release=self.save_hive_card)
+        clear_btn.bind(on_release=self.clear_hive_card)
+        btn_row.add_widget(save_btn)
+        btn_row.add_widget(clear_btn)
+        form.add_widget(btn_row)
+
+        scroll.add_widget(form)
+        self.content_area.add_widget(scroll)
+
+    def _field_label(self, text):
+        return Label(text=text, size_hint_y=None, height=dp(26), color=(0.15, 0.18, 0.22, 1), bold=True, font_size=sp(14))
+
+    def save_hive_card(self, *_):
+        h_num = self.inp_hive_num.text.strip()
+        q_year = self.inp_queen_year.text.strip()
+        status = "Свободно" if h_num == "" else self.spn_status.text
+        comment = self.inp_comment.text.strip()
+        conn = self.get_conn()
+        conn.execute("UPDATE hives SET hive_num=?, queen_year=?, status=?, comment=? WHERE slot=?", (h_num, q_year, status, comment, self.selected_slot))
+        conn.commit()
+        conn.close()
+        self.switch_tab("overview")
+
+    def clear_hive_card(self, *_):
+        conn = self.get_conn()
+        conn.execute("UPDATE hives SET hive_num='', queen_year='', status='Свободно', comment='' WHERE slot=?", (self.selected_slot,))
+        conn.commit()
+        conn.close()
+        self.switch_tab("overview")
+            # --- ВКЛАДКА ОМШАНИК (КАК НА ФОТО: ТЕМПЕРАТУРА + ИСТОРИЯ + СЕТКА 100 МЕСТ) ---
     def build_winter_tab(self):
         conn = self.get_conn()
         w_rows = conn.execute("SELECT w_slot, hive_num, frames FROM winter_slots ORDER BY w_slot ASC").fetchall()
