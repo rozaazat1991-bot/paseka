@@ -41,6 +41,8 @@ class PasekaApp(App):
         self.title = "Paseka 100"
         self.current_tab = "overview"
         self.selected_slot = 1
+        self.select_mode = False
+        self.marked_slots = set()
         self.db_path = os.path.join(self.user_data_dir, "paseka_100.db")
         self.init_db()
 
@@ -150,6 +152,9 @@ class PasekaApp(App):
         self.btn_tab_winter.background_color = active_col if self.current_tab == "winter" else inactive_col
 
     def switch_tab(self, tab_name):
+        if tab_name != "overview":
+            self.select_mode = False
+            self.marked_slots.clear()
         self.current_tab = tab_name
         self.update_tab_styles()
         self.content_area.clear_widgets()
@@ -164,35 +169,70 @@ class PasekaApp(App):
     def build_overview_tab(self):
         conn = self.get_conn()
         rows = conn.execute("SELECT slot, hive_num, queen_year, status FROM hives ORDER BY slot ASC").fetchall()
+        winter_hives = {r[0].strip() for r in conn.execute("SELECT hive_num FROM winter_slots WHERE hive_num!=''").fetchall()}
         conn.close()
 
         occupied = sum(1 for r in rows if r[1].strip() != "")
+
+        top_bar = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(6))
         counter_lbl = Label(
             text=f"Занято: {occupied} из 100",
-            size_hint_y=None,
-            height=dp(36),
+            size_hint_x=0.52,
             color=(0.1, 0.12, 0.15, 1),
             bold=True,
-            font_size=sp(16),
+            font_size=sp(15.5),
         )
         with counter_lbl.canvas.before:
             Color(0.87, 0.89, 0.91, 1)
             rect = Rectangle(pos=counter_lbl.pos, size=counter_lbl.size)
         counter_lbl.bind(pos=lambda inst, val: setattr(rect, "pos", val), size=lambda inst, val: setattr(rect, "size", val))
-        self.content_area.add_widget(counter_lbl)
+
+        sel_toggle_btn = Button(
+            text="Отмена выбора" if self.select_mode else "В омшаник",
+            size_hint_x=0.48,
+            background_normal="",
+            background_color=(0.82, 0.30, 0.30, 1) if self.select_mode else (0.24, 0.45, 0.65, 1),
+            color=(1, 1, 1, 1),
+            bold=True,
+            font_size=sp(14.5),
+        )
+        sel_toggle_btn.bind(on_release=self.toggle_select_mode)
+
+        top_bar.add_widget(counter_lbl)
+        top_bar.add_widget(sel_toggle_btn)
+        self.content_area.add_widget(top_bar)
+
+        if self.select_mode:
+            copy_btn = Button(
+                text=f"Скопировать в омшаник ({len(self.marked_slots)})",
+                size_hint_y=None,
+                height=dp(44),
+                background_normal="",
+                background_color=(0.20, 0.60, 0.36, 1) if self.marked_slots else (0.55, 0.60, 0.65, 1),
+                color=(1, 1, 1, 1),
+                bold=True,
+                font_size=sp(15.5),
+            )
+            copy_btn.bind(on_release=self.copy_marked_to_winter)
+            self.content_area.add_widget(copy_btn)
 
         scroll = ScrollView()
-        grid = GridLayout(cols=3, spacing=dp(6), size_hint_y=None, row_default_height=dp(96), row_force_default=True)
+        grid = GridLayout(cols=3, spacing=dp(6), size_hint_y=None, row_default_height=dp(102), row_force_default=True)
         grid.bind(minimum_height=grid.setter("height"))
 
         for slot, h_num, q_year, status in rows:
-            if h_num.strip() == "":
+            is_free = h_num.strip() == ""
+            is_marked = slot in self.marked_slots
+            in_w = h_num.strip() in winter_hives
+            if is_free:
                 txt = f"Место #{slot}\n— свободно —"
                 bg = STATUS_COLORS["Свободно"]
             else:
                 yr_part = f" ({q_year})" if q_year.strip() else ""
-                txt = f"Место #{slot}\nУлей №{h_num}{yr_part}\n{status}"
-                bg = STATUS_COLORS.get(status, STATUS_COLORS["Норма"])
+                mark_prefix = "[✓] " if is_marked else ""
+                w_tag = "\n[В омшанике]" if in_w else ""
+                txt = f"{mark_prefix}Место #{slot}\nУлей №{h_num}{yr_part}\n{status}{w_tag}"
+                bg = (0.45, 0.72, 0.96, 1) if is_marked else STATUS_COLORS.get(status, STATUS_COLORS["Норма"])
 
             btn = Button(
                 text=txt,
@@ -200,22 +240,78 @@ class PasekaApp(App):
                 background_color=bg,
                 color=(0.08, 0.1, 0.12, 1),
                 bold=True,
-                font_size=sp(13.5),
+                font_size=sp(13),
                 halign="center",
                 valign="middle",
             )
             btn.bind(size=lambda inst, val: setattr(inst, "text_size", (val[0] - dp(8), None)))
-            btn.bind(on_release=lambda inst, s=slot: self.open_slot_for_edit(s))
+            btn.bind(on_release=lambda inst, s=slot, free=is_free: self.on_overview_card_tap(s, free))
             grid.add_widget(btn)
 
         scroll.add_widget(grid)
         self.content_area.add_widget(scroll)
 
-    def open_slot_for_edit(self, slot):
-        self.selected_slot = slot
-        self.switch_tab("hive")
+    def toggle_select_mode(self, *_):
+        self.select_mode = not self.select_mode
+        self.marked_slots.clear()
+        self.switch_tab("overview")
 
-    # --- ВКЛАДКА УЛЕЙ ---
+    def on_overview_card_tap(self, slot, is_free):
+        if not self.select_mode:
+            self.selected_slot = slot
+            self.switch_tab("hive")
+            return
+        if is_free:
+            return
+        if slot in self.marked_slots:
+            self.marked_slots.remove(slot)
+        else:
+            self.marked_slots.add(slot)
+        self.switch_tab("overview")
+
+    def copy_marked_to_winter(self, *_):
+        if not self.marked_slots:
+            return
+        conn = self.get_conn()
+        chosen_hives = []
+        for s in sorted(self.marked_slots):
+            row = conn.execute("SELECT hive_num FROM hives WHERE slot=?", (s,)).fetchone()
+            if row and row[0].strip():
+                chosen_hives.append(row[0].strip())
+
+        existing_winter = {
+            r[0].strip()
+            for r in conn.execute("SELECT hive_num FROM winter_slots WHERE hive_num!=''").fetchall()
+        }
+        free_w_slots = [
+            r[0]
+            for r in conn.execute("SELECT w_slot FROM winter_slots WHERE hive_num='' ORDER BY w_slot ASC").fetchall()
+        ]
+
+        added = 0
+        for hn in chosen_hives:
+            if hn in existing_winter:
+                continue
+            if not free_w_slots:
+                break
+            ws = free_w_slots.pop(0)
+            conn.execute("UPDATE winter_slots SET hive_num=?, frames=8 WHERE w_slot=?", (hn, ws))
+            existing_winter.add(hn)
+            added += 1
+
+        conn.commit()
+        conn.close()
+        self.select_mode = False
+        self.marked_slots.clear()
+        self.switch_tab("winter")
+
+        pop = Popup(
+            title="Перенос в омшаник",
+            content=Label(text=f"Скопировано семей в омшаник: {added}\n(по умолчанию указано 8 рамок)", halign="center"),
+            size_hint=(0.86, 0.32),
+        )
+        pop.open()
+            # --- ВКЛАДКА УЛЕЙ ---
     def build_hive_tab(self):
         conn = self.get_conn()
         h_num, q_year, status, comment = conn.execute(
@@ -292,7 +388,8 @@ class PasekaApp(App):
         conn.commit()
         conn.close()
         self.switch_tab("overview")
-            # --- ВКЛАДКА ОМШАНИК (КАК НА ФОТО: ТЕМПЕРАТУРА + ИСТОРИЯ + СЕТКА 100 МЕСТ) ---
+
+    # --- ВКЛАДКА ОМШАНИК (РАМКИ + ТЕМПЕРАТУРА + ИСТОРИЯ) ---
     def build_winter_tab(self):
         conn = self.get_conn()
         w_rows = conn.execute("SELECT w_slot, hive_num, frames FROM winter_slots ORDER BY w_slot ASC").fetchall()
@@ -431,39 +528,40 @@ class PasekaApp(App):
     def open_winter_slot_popup(self, w_slot):
         conn = self.get_conn()
         cur_hive, cur_frames = conn.execute("SELECT hive_num, frames FROM winter_slots WHERE w_slot=?", (w_slot,)).fetchone()
-        active_hives = [r[0] for r in conn.execute("SELECT hive_num FROM hives WHERE hive_num!='' ORDER BY slot ASC").fetchall()]
         conn.close()
 
         box = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(8))
-        box.add_widget(Label(text="Номер улья (или выберите из списка):", size_hint_y=None, height=dp(26), font_size=sp(14.5), bold=True))
+        box.add_widget(Label(text="Номер улья (или перенесите из «Обзора»):", size_hint_y=None, height=dp(26), font_size=sp(14.5), bold=True))
 
         inp_h = TextInput(text=cur_hive, hint_text="Например: 41", multiline=False, size_hint_y=None, height=dp(44), font_size=sp(16))
         box.add_widget(inp_h)
 
-        if active_hives:
-            spn = Spinner(
-                text="Выбрать улей с пасеки",
-                values=active_hives,
-                size_hint_y=None,
-                height=dp(42),
-                background_normal="",
-                background_color=(0.24, 0.45, 0.65, 1),
-            )
-            spn.bind(text=lambda inst, val: setattr(inp_h, "text", val))
-            box.add_widget(spn)
+        box.add_widget(Label(text="Количество рамок в улье на зимовку:", size_hint_y=None, height=dp(26), font_size=sp(14.5), bold=True))
 
-        box.add_widget(Label(text="Количество рамок в зиму:", size_hint_y=None, height=dp(26), font_size=sp(14.5), bold=True))
-        inp_f = TextInput(text=str(cur_frames) if cur_frames else "8", multiline=False, input_filter="int", size_hint_y=None, height=dp(44), font_size=sp(16))
-        box.add_widget(inp_f)
+        frames_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+        inp_f = TextInput(text=str(cur_frames) if cur_frames else "8", multiline=False, input_filter="int", font_size=sp(18), halign="center")
+        btn_minus = Button(text="-1", size_hint_x=None, width=dp(56), background_normal="", background_color=(0.35, 0.42, 0.48, 1), bold=True, font_size=sp(18))
+        btn_plus = Button(text="+1", size_hint_x=None, width=dp(56), background_normal="", background_color=(0.35, 0.42, 0.48, 1), bold=True, font_size=sp(18))
+
+        def _chg(delta):
+            v = int(inp_f.text) if inp_f.text.isdigit() else 0
+            inp_f.text = str(max(1, v + delta))
+
+        btn_minus.bind(on_release=lambda *_: _chg(-1))
+        btn_plus.bind(on_release=lambda *_: _chg(1))
+        frames_row.add_widget(btn_minus)
+        frames_row.add_widget(inp_f)
+        frames_row.add_widget(btn_plus)
+        box.add_widget(frames_row)
 
         btns = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
-        b_save = Button(text="Поставить", background_normal="", background_color=(0.20, 0.60, 0.36, 1), bold=True, font_size=sp(16))
-        b_free = Button(text="Убрать (пусто)", background_normal="", background_color=(0.82, 0.30, 0.30, 1), bold=True, font_size=sp(15))
+        b_save = Button(text="Сохранить", background_normal="", background_color=(0.20, 0.60, 0.36, 1), bold=True, font_size=sp(16))
+        b_free = Button(text="Убрать (в обзор)", background_normal="", background_color=(0.82, 0.30, 0.30, 1), bold=True, font_size=sp(15))
         btns.add_widget(b_save)
         btns.add_widget(b_free)
         box.add_widget(btns)
 
-        pop = Popup(title=f"Омшаник: Место #{w_slot}", content=box, size_hint=(0.9, 0.62))
+        pop = Popup(title=f"Омшаник: Место #{w_slot}", content=box, size_hint=(0.9, 0.52))
 
         def _save(*_):
             hn = inp_h.text.strip()
