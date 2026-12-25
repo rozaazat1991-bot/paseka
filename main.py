@@ -204,7 +204,7 @@ class PasekaApp(App):
 
         if self.select_mode:
             copy_btn = Button(
-                text=f"Скопировать в омшаник ({len(self.marked_slots)})",
+                text=f"Занести в омшаник ({len(self.marked_slots)})",
                 size_hint_y=None,
                 height=dp(44),
                 background_normal="",
@@ -307,7 +307,7 @@ class PasekaApp(App):
 
         pop = Popup(
             title="Перенос в омшаник",
-            content=Label(text=f"Скопировано семей в омшаник: {added}\n(по умолчанию указано 8 рамок)", halign="center"),
+            content=Label(text=f"Занесено семей в омшаник: {added}\n(по умолчанию указано 8 рамок)", halign="center"),
             size_hint=(0.86, 0.32),
         )
         pop.open()
@@ -389,10 +389,14 @@ class PasekaApp(App):
         conn.close()
         self.switch_tab("overview")
 
-    # --- ВКЛАДКА ОМШАНИК (РАМКИ + ТЕМПЕРАТУРА + ИСТОРИЯ) ---
+    # --- ВКЛАДКА ОМШАНИК (С ЦВЕТАМИ СТАТУСОВ ИЗ ОБЗОРА) ---
     def build_winter_tab(self):
         conn = self.get_conn()
         w_rows = conn.execute("SELECT w_slot, hive_num, frames FROM winter_slots ORDER BY w_slot ASC").fetchall()
+        status_map = {
+            r[0].strip(): r[1]
+            for r in conn.execute("SELECT hive_num, status FROM hives WHERE hive_num!=''").fetchall()
+        }
         last_t = conn.execute("SELECT temp_val, recorded_at FROM winter_temp ORDER BY id DESC LIMIT 1").fetchone()
         conn.close()
 
@@ -449,12 +453,14 @@ class PasekaApp(App):
         grid.bind(minimum_height=grid.setter("height"))
 
         for w_slot, h_num, frames in w_rows:
-            if h_num.strip() == "":
+            hn_clean = h_num.strip()
+            if hn_clean == "":
                 txt = f"Место #{w_slot}\n— пусто —"
-                bg = (0.87, 0.89, 0.91, 1)
+                bg = STATUS_COLORS["Свободно"]
             else:
-                txt = f"Место #{w_slot}\nУлей №{h_num}\nРамок: {frames}"
-                bg = (0.76, 0.87, 0.96, 1)
+                st = status_map.get(hn_clean, "Норма")
+                txt = f"Место #{w_slot}\nУлей №{hn_clean}\nРамок: {frames}"
+                bg = STATUS_COLORS.get(st, STATUS_COLORS["Норма"])
 
             btn = Button(
                 text=txt,
@@ -531,7 +537,7 @@ class PasekaApp(App):
         conn.close()
 
         box = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(8))
-        box.add_widget(Label(text="Номер улья (или перенесите из «Обзора»):", size_hint_y=None, height=dp(26), font_size=sp(14.5), bold=True))
+        box.add_widget(Label(text="Номер улья (или занесите из «Обзора»):", size_hint_y=None, height=dp(26), font_size=sp(14.5), bold=True))
 
         inp_h = TextInput(text=cur_hive, hint_text="Например: 41", multiline=False, size_hint_y=None, height=dp(44), font_size=sp(16))
         box.add_widget(inp_h)
