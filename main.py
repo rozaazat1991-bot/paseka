@@ -610,4 +610,75 @@ class PasekaApp(App):
                 size_hint_x=None,
                 width=dp(36),
                 background_normal="",
-     
+                background_color=(0.85, 0.32, 0.32, 1),
+                color=(1, 1, 1, 1),
+                bold=True,
+                font_size=sp(15),
+            )
+            del_btn.bind(on_release=lambda inst, i=nid: self.delete_note(i))
+
+            top_row.add_widget(date_lbl)
+            top_row.add_widget(del_btn)
+
+            body_lbl = Label(
+                text=ntext,
+                color=(0.1, 0.12, 0.14, 1),
+                font_size=sp(15.5),
+                halign="left",
+                valign="top",
+                size_hint_y=None,
+            )
+            body_lbl.bind(
+                width=lambda inst, val: setattr(inst, "text_size", (val, None)),
+                texture_size=lambda inst, val: setattr(inst, "height", max(dp(28), val[1] + dp(6))),
+            )
+
+            card.add_widget(top_row)
+            card.add_widget(body_lbl)
+            card.height = dp(48) + max(dp(32), len(ntext) // 28 * dp(22) + dp(28))
+            body_lbl.bind(
+                height=lambda inst, val, c=card: setattr(c, "height", val + dp(46))
+            )
+            self.notes_list_box.add_widget(card)
+
+    def export_backup(self, *_):
+        try:
+            target_dir = "/storage/emulated/0/Download"
+            if not os.path.exists(target_dir):
+                target_dir = os.path.expanduser("~")
+            stamp = datetime.now().strftime("%Y%m%d_%H%M")
+            csv_path = os.path.join(target_dir, f"paseka_backup_{stamp}.csv")
+
+            conn = self.get_conn()
+            hives = conn.execute(
+                "SELECT slot, hive_num, queen_year, status, in_winter, winter_row, comment FROM hives WHERE hive_num!='' ORDER BY slot ASC"
+            ).fetchall()
+            notes = conn.execute(
+                "SELECT note_date, note_text FROM notes ORDER BY id DESC"
+            ).fetchall()
+            conn.close()
+
+            with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
+                writer = csv.writer(f, delimiter=";")
+                writer.writerow(["Место", "Номер улья", "Год матки", "Статус", "В омшанике", "Ряд", "Заметка"])
+                for r in hives:
+                    writer.writerow([r[0], r[1], r[2], r[3], "Да" if r[4] else "Нет", r[5], r[6]])
+                writer.writerow([])
+                writer.writerow(["Дата заметки", "Текст заметки"])
+                for n in notes:
+                    writer.writerow([n[0], n[1]])
+
+            msg = f"Резервная копия сохранена:\n{csv_path}"
+        except Exception as e:
+            msg = f"Ошибка сохранения: {e}"
+
+        popup = Popup(
+            title="Резервная копия",
+            content=Label(text=msg, halign="center"),
+            size_hint=(0.88, 0.35),
+        )
+        popup.open()
+
+if __name__ == "__main__":
+    PasekaApp().run()
+    
