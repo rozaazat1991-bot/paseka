@@ -389,7 +389,7 @@ class PasekaApp(App):
         conn.close()
         self.switch_tab("overview")
 
-    # --- ВКЛАДКА ОМШАНИК (С ЦВЕТАМИ СТАТУСОВ ИЗ ОБЗОРА) ---
+    # --- ВКЛАДКА ОМШАНИК (С ПОЛНОЙ ДАТОЙ И ЦВЕТАМИ СТАТУСОВ) ---
     def build_winter_tab(self):
         conn = self.get_conn()
         w_rows = conn.execute("SELECT w_slot, hive_num, frames FROM winter_slots ORDER BY w_slot ASC").fetchall()
@@ -483,7 +483,7 @@ class PasekaApp(App):
         val = self.inp_temp.text.strip()
         if not val:
             return
-        stamp = datetime.now().strftime("%d.%m %H:%M")
+        stamp = datetime.now().strftime("%d.%m.%Y")
         conn = self.get_conn()
         conn.execute("INSERT INTO winter_temp (temp_val, recorded_at) VALUES (?, ?)", (val, stamp))
         conn.commit()
