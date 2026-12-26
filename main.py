@@ -181,9 +181,7 @@ class PasekaApp(App):
             self.build_hive_tab()
         elif tab_name == "winter":
             self.build_winter_tab()
-
-    # --- ВКЛАДКА ОБЗОР (100) ---
-    def build_overview_tab(self):
+                def build_overview_tab(self):
         conn = self.get_conn()
         rows = conn.execute("SELECT slot, hive_num, queen_year, status FROM hives ORDER BY slot ASC").fetchall()
         winter_hives = {r[0].strip() for r in conn.execute("SELECT hive_num FROM winter_slots WHERE hive_num!=''").fetchall()}
@@ -328,7 +326,7 @@ class PasekaApp(App):
             size_hint=(0.86, 0.32),
         )
         pop.open()
-            # --- ВКЛАДКА УЛЕЙ (С КНОПКАМИ < ПРЕД. И СЛЕД. > И ЦВЕТОМ МЕТКИ) ---
+
     def build_hive_tab(self):
         conn = self.get_conn()
         h_num, q_year, m_col, status, comment = conn.execute(
@@ -341,33 +339,10 @@ class PasekaApp(App):
         form = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(6), size_hint_y=None)
         form.bind(minimum_height=form.setter("height"))
 
-        # Навигация < Пред. | Место #N | След. >
         nav_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
-        btn_prev = Button(
-            text="< Пред.",
-            size_hint_x=0.30,
-            background_normal="",
-            background_color=(0.35, 0.42, 0.48, 1),
-            color=(1, 1, 1, 1),
-            bold=True,
-            font_size=sp(15.5),
-        )
-        lbl_slot = Label(
-            text=f"Место #{self.selected_slot}",
-            size_hint_x=0.40,
-            color=(0.12, 0.22, 0.35, 1),
-            bold=True,
-            font_size=sp(18),
-        )
-        btn_next = Button(
-            text="След. >",
-            size_hint_x=0.30,
-            background_normal="",
-            background_color=(0.35, 0.42, 0.48, 1),
-            color=(1, 1, 1, 1),
-            bold=True,
-            font_size=sp(15.5),
-        )
+        btn_prev = Button(text="< Пред.", size_hint_x=0.30, background_normal="", background_color=(0.35, 0.42, 0.48, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(15.5))
+        lbl_slot = Label(text=f"Место #{self.selected_slot}", size_hint_x=0.40, color=(0.12, 0.22, 0.35, 1), bold=True, font_size=sp(18))
+        btn_next = Button(text="След. >", size_hint_x=0.30, background_normal="", background_color=(0.35, 0.42, 0.48, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(15.5))
         btn_prev.bind(on_release=lambda *_: self.step_hive_slot(-1))
         btn_next.bind(on_release=lambda *_: self.step_hive_slot(1))
         nav_row.add_widget(btn_prev)
@@ -463,9 +438,7 @@ class PasekaApp(App):
         conn.commit()
         conn.close()
         self.switch_tab("overview")
-
-    # --- ВКЛАДКА ОМШАНИК (С ПОЛНОЙ ДАТОЙ И ЦВЕТАМИ СТАТУСОВ) ---
-    def build_winter_tab(self):
+            def build_winter_tab(self):
         conn = self.get_conn()
         w_rows = conn.execute("SELECT w_slot, hive_num, frames FROM winter_slots ORDER BY w_slot ASC").fetchall()
         status_map = {
@@ -494,24 +467,8 @@ class PasekaApp(App):
 
         temp_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
         self.inp_temp = TextInput(hint_text="Темп. °C", multiline=False, font_size=sp(16), size_hint_x=0.42)
-        btn_rec_t = Button(
-            text="Записать °C",
-            size_hint_x=0.32,
-            background_normal="",
-            background_color=(0.24, 0.45, 0.65, 1),
-            color=(1, 1, 1, 1),
-            bold=True,
-            font_size=sp(15),
-        )
-        btn_hist_t = Button(
-            text="История",
-            size_hint_x=0.26,
-            background_normal="",
-            background_color=(0.35, 0.42, 0.48, 1),
-            color=(1, 1, 1, 1),
-            bold=True,
-            font_size=sp(15),
-        )
+        btn_rec_t = Button(text="Записать °C", size_hint_x=0.32, background_normal="", background_color=(0.24, 0.45, 0.65, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(15))
+        btn_hist_t = Button(text="История", size_hint_x=0.26, background_normal="", background_color=(0.35, 0.42, 0.48, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(15))
         btn_rec_t.bind(on_release=self.record_winter_temp)
         btn_hist_t.bind(on_release=self.open_temp_history)
         temp_row.add_widget(self.inp_temp)
@@ -666,7 +623,6 @@ class PasekaApp(App):
         b_free.bind(on_release=_free)
         pop.open()
 
-    # --- ОКНО ЗАМЕТОК ПАСЕЧНИКА (ПО НАЖАТИЮ НА ШАПКУ) ---
     def open_notes_popup(self, *_):
         layout = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(8))
 
@@ -793,7 +749,6 @@ class PasekaApp(App):
             body_lbl.bind(height=lambda inst, val, c=card: setattr(c, "height", val + dp(46)))
             self.notes_list_box.add_widget(card)
 
-    # --- ЭКСПОРТ РЕЗЕРВНОЙ КОПИИ ---
     def export_backup(self, *_):
         try:
             target_dir = "/storage/emulated/0/Download"
@@ -805,4 +760,32 @@ class PasekaApp(App):
             conn = self.get_conn()
             hives = conn.execute(
                 "SELECT slot, hive_num, queen_year, mark_color, status, comment FROM hives WHERE hive_num!='' ORDER BY slot ASC"
-            )
+            ).fetchall()
+            winters = conn.execute("SELECT w_slot, hive_num, frames FROM winter_slots WHERE hive_num!='' ORDER BY w_slot ASC").fetchall()
+            notes = conn.execute("SELECT note_date, note_text FROM notes ORDER BY id DESC").fetchall()
+            conn.close()
+
+            with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
+                writer = csv.writer(f, delimiter=";")
+                writer.writerow(["Место", "Номер улья", "Год матки", "Цвет метки", "Статус", "Заметка"])
+                for r in hives:
+                    writer.writerow([r[0], r[1], r[2], r[3], r[4], r[5]])
+                writer.writerow([])
+                writer.writerow(["Место в омшанике", "Номер улья", "Рамок"])
+                for w in winters:
+                    writer.writerow([w[0], w[1], w[2]])
+                writer.writerow([])
+                writer.writerow(["Дата заметки", "Текст заметки"])
+                for n in notes:
+                    writer.writerow([n[0], n[1]])
+
+            msg = f"Резервная копия сохранена:\n{csv_path}"
+        except Exception as e:
+            msg = f"Ошибка сохранения: {e}"
+
+        popup = Popup(title="Резервная копия", content=Label(text=msg, halign="center"), size_hint=(0.88, 0.35))
+        popup.open()
+
+if __name__ == "__main__":
+    PasekaApp().run()
+    
