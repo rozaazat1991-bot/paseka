@@ -27,23 +27,8 @@ STATUS_COLORS = {
     "Свободно": (0.87, 0.89, 0.91, 1),
 }
 
-STATUS_LIST = [
-    "Норма",
-    "Медовик",
-    "Требует осмотра",
-    "Аскосфероз",
-    "Безматочная",
-    "Слабая",
-]
-
-MARK_COLORS_LIST = [
-    "Без метки",
-    "Белая (1, 6)",
-    "Жёлтая (2, 7)",
-    "Красная (3, 8)",
-    "Зелёная (4, 9)",
-    "Синяя (5, 0)",
-]
+STATUS_LIST = ["Норма", "Медовик", "Требует осмотра", "Аскосфероз", "Безматочная", "Слабая"]
+MARK_COLORS_LIST = ["Без метки", "Белая (1, 6)", "Жёлтая (2, 7)", "Красная (3, 8)", "Зелёная (4, 9)", "Синяя (5, 0)"]
 
 class PasekaApp(App):
     def build(self):
@@ -56,7 +41,6 @@ class PasekaApp(App):
         self.init_db()
 
         root = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(8))
-
         header_btn = Button(
             text="ЖУРНАЛ ПАСЕКИ (100)",
             size_hint_y=None,
@@ -74,11 +58,9 @@ class PasekaApp(App):
         self.btn_tab_overview = Button(text="Обзор (100)", background_normal="", bold=True, font_size=sp(16))
         self.btn_tab_hive = Button(text="Улей", background_normal="", bold=True, font_size=sp(16))
         self.btn_tab_winter = Button(text="Омшаник", background_normal="", bold=True, font_size=sp(16))
-
         self.btn_tab_overview.bind(on_release=lambda *_: self.switch_tab("overview"))
         self.btn_tab_hive.bind(on_release=lambda *_: self.switch_tab("hive"))
         self.btn_tab_winter.bind(on_release=lambda *_: self.switch_tab("winter"))
-
         tabs_box.add_widget(self.btn_tab_overview)
         tabs_box.add_widget(self.btn_tab_hive)
         tabs_box.add_widget(self.btn_tab_winter)
@@ -109,54 +91,15 @@ class PasekaApp(App):
     def init_db(self):
         conn = self.get_conn()
         c = conn.cursor()
-        c.execute(
-            """
-            CREATE TABLE IF NOT EXISTS hives (
-                slot INTEGER PRIMARY KEY,
-                hive_num TEXT,
-                queen_year TEXT,
-                mark_color TEXT DEFAULT 'Без метки',
-                status TEXT,
-                comment TEXT DEFAULT ''
-            )
-            """
-        )
+        c.execute("CREATE TABLE IF NOT EXISTS hives (slot INTEGER PRIMARY KEY, hive_num TEXT, queen_year TEXT, mark_color TEXT DEFAULT 'Без метки', status TEXT, comment TEXT DEFAULT '')")
         cols = [r[1] for r in c.execute("PRAGMA table_info(hives)").fetchall()]
         if "mark_color" not in cols:
             c.execute("ALTER TABLE hives ADD COLUMN mark_color TEXT DEFAULT 'Без метки'")
-
-        c.execute(
-            """
-            CREATE TABLE IF NOT EXISTS winter_slots (
-                w_slot INTEGER PRIMARY KEY,
-                hive_num TEXT DEFAULT '',
-                frames INTEGER DEFAULT 0
-            )
-            """
-        )
-        c.execute(
-            """
-            CREATE TABLE IF NOT EXISTS winter_temp (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                temp_val TEXT NOT NULL,
-                recorded_at TEXT NOT NULL
-            )
-            """
-        )
-        c.execute(
-            """
-            CREATE TABLE IF NOT EXISTS notes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                note_date TEXT NOT NULL,
-                note_text TEXT NOT NULL
-            )
-            """
-        )
+        c.execute("CREATE TABLE IF NOT EXISTS winter_slots (w_slot INTEGER PRIMARY KEY, hive_num TEXT DEFAULT '', frames INTEGER DEFAULT 0)")
+        c.execute("CREATE TABLE IF NOT EXISTS winter_temp (id INTEGER PRIMARY KEY AUTOINCREMENT, temp_val TEXT NOT NULL, recorded_at TEXT NOT NULL)")
+        c.execute("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, note_date TEXT NOT NULL, note_text TEXT NOT NULL)")
         for i in range(1, 101):
-            c.execute(
-                "INSERT OR IGNORE INTO hives (slot, hive_num, queen_year, mark_color, status, comment) VALUES (?, '', '', 'Без метки', 'Свободно', '')",
-                (i,),
-            )
+            c.execute("INSERT OR IGNORE INTO hives (slot, hive_num, queen_year, mark_color, status, comment) VALUES (?, '', '', 'Без метки', 'Свободно', '')", (i,))
             c.execute("INSERT OR IGNORE INTO winter_slots (w_slot, hive_num, frames) VALUES (?, '', 0)", (i,))
         conn.commit()
         conn.close()
@@ -181,22 +124,16 @@ class PasekaApp(App):
             self.build_hive_tab()
         elif tab_name == "winter":
             self.build_winter_tab()
-            def build_overview_tab(self):
+
+    def build_overview_tab(self):
         conn = self.get_conn()
         rows = conn.execute("SELECT slot, hive_num, queen_year, status FROM hives ORDER BY slot ASC").fetchall()
         winter_hives = {r[0].strip() for r in conn.execute("SELECT hive_num FROM winter_slots WHERE hive_num!=''").fetchall()}
         conn.close()
 
         occupied = sum(1 for r in rows if r[1].strip() != "")
-
         top_bar = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(6))
-        counter_lbl = Label(
-            text=f"Занято: {occupied} из 100",
-            size_hint_x=0.52,
-            color=(0.1, 0.12, 0.15, 1),
-            bold=True,
-            font_size=sp(15.5),
-        )
+        counter_lbl = Label(text=f"Занято: {occupied} из 100", size_hint_x=0.52, color=(0.1, 0.12, 0.15, 1), bold=True, font_size=sp(15.5))
         with counter_lbl.canvas.before:
             Color(0.87, 0.89, 0.91, 1)
             rect = Rectangle(pos=counter_lbl.pos, size=counter_lbl.size)
@@ -212,7 +149,6 @@ class PasekaApp(App):
             font_size=sp(14.5),
         )
         sel_toggle_btn.bind(on_release=self.toggle_select_mode)
-
         top_bar.add_widget(counter_lbl)
         top_bar.add_widget(sel_toggle_btn)
         self.content_area.add_widget(top_bar)
@@ -249,16 +185,7 @@ class PasekaApp(App):
                 txt = f"{mark_prefix}Место #{slot}\nУлей №{h_num}{yr_part}\n{status}{w_tag}"
                 bg = (0.45, 0.72, 0.96, 1) if is_marked else STATUS_COLORS.get(status, STATUS_COLORS["Норма"])
 
-            btn = Button(
-                text=txt,
-                background_normal="",
-                background_color=bg,
-                color=(0.08, 0.1, 0.12, 1),
-                bold=True,
-                font_size=sp(13),
-                halign="center",
-                valign="middle",
-            )
+            btn = Button(text=txt, background_normal="", background_color=bg, color=(0.08, 0.1, 0.12, 1), bold=True, font_size=sp(13), halign="center", valign="middle")
             btn.bind(size=lambda inst, val: setattr(inst, "text_size", (val[0] - dp(8), None)))
             btn.bind(on_release=lambda inst, s=slot, free=is_free: self.on_overview_card_tap(s, free))
             grid.add_widget(btn)
@@ -288,51 +215,27 @@ class PasekaApp(App):
         if not self.marked_slots:
             return
         conn = self.get_conn()
-        chosen_hives = []
-        for s in sorted(self.marked_slots):
-            row = conn.execute("SELECT hive_num FROM hives WHERE slot=?", (s,)).fetchone()
-            if row and row[0].strip():
-                chosen_hives.append(row[0].strip())
-
-        existing_winter = {
-            r[0].strip()
-            for r in conn.execute("SELECT hive_num FROM winter_slots WHERE hive_num!=''").fetchall()
-        }
-        free_w_slots = [
-            r[0]
-            for r in conn.execute("SELECT w_slot FROM winter_slots WHERE hive_num='' ORDER BY w_slot ASC").fetchall()
-        ]
-
+        chosen_hives = [r[0].strip() for s in sorted(self.marked_slots) for r in [conn.execute("SELECT hive_num FROM hives WHERE slot=?", (s,)).fetchone()] if r and r[0].strip()]
+        existing_winter = {r[0].strip() for r in conn.execute("SELECT hive_num FROM winter_slots WHERE hive_num!=''").fetchall()}
+        free_w_slots = [r[0] for r in conn.execute("SELECT w_slot FROM winter_slots WHERE hive_num='' ORDER BY w_slot ASC").fetchall()]
         added = 0
         for hn in chosen_hives:
-            if hn in existing_winter:
+            if hn in existing_winter or not free_w_slots:
                 continue
-            if not free_w_slots:
-                break
             ws = free_w_slots.pop(0)
             conn.execute("UPDATE winter_slots SET hive_num=?, frames=8 WHERE w_slot=?", (hn, ws))
             existing_winter.add(hn)
             added += 1
-
         conn.commit()
         conn.close()
         self.select_mode = False
         self.marked_slots.clear()
         self.switch_tab("winter")
-
-        pop = Popup(
-            title="Перенос в омшаник",
-            content=Label(text=f"Занесено семей в омшаник: {added}\n(по умолчанию указано 8 рамок)", halign="center"),
-            size_hint=(0.86, 0.32),
-        )
-        pop.open()
-
+        Popup(title="Перенос в омшаник", content=Label(text=f"Занесено семей в омшаник: {added}\n(по умолчанию указано 8 рамок)", halign="center"), size_hint=(0.86, 0.32)).open()
+        
     def build_hive_tab(self):
         conn = self.get_conn()
-        h_num, q_year, m_col, status, comment = conn.execute(
-            "SELECT hive_num, queen_year, mark_color, status, comment FROM hives WHERE slot=?",
-            (self.selected_slot,),
-        ).fetchone()
+        h_num, q_year, m_col, status, comment = conn.execute("SELECT hive_num, queen_year, mark_color, status, comment FROM hives WHERE slot=?", (self.selected_slot,)).fetchone()
         conn.close()
 
         scroll = ScrollView()
@@ -359,27 +262,11 @@ class PasekaApp(App):
         form.add_widget(self.inp_queen_year)
 
         form.add_widget(self._field_label("Цвет метки:"))
-        self.spn_mark = Spinner(
-            text=m_col if m_col in MARK_COLORS_LIST else "Без метки",
-            values=MARK_COLORS_LIST,
-            size_hint_y=None,
-            height=dp(46),
-            font_size=sp(16),
-            background_normal="",
-            background_color=(0.35, 0.42, 0.48, 1),
-        )
+        self.spn_mark = Spinner(text=m_col if m_col in MARK_COLORS_LIST else "Без метки", values=MARK_COLORS_LIST, size_hint_y=None, height=dp(46), font_size=sp(16), background_normal="", background_color=(0.35, 0.42, 0.48, 1))
         form.add_widget(self.spn_mark)
 
         form.add_widget(self._field_label("Статус семьи:"))
-        self.spn_status = Spinner(
-            text=status if status in STATUS_LIST else "Норма",
-            values=STATUS_LIST,
-            size_hint_y=None,
-            height=dp(46),
-            font_size=sp(16),
-            background_normal="",
-            background_color=(0.35, 0.42, 0.48, 1),
-        )
+        self.spn_status = Spinner(text=status if status in STATUS_LIST else "Норма", values=STATUS_LIST, size_hint_y=None, height=dp(46), font_size=sp(16), background_normal="", background_color=(0.35, 0.42, 0.48, 1))
         form.add_widget(self.spn_status)
 
         form.add_widget(self._field_label("Заметки:"))
@@ -408,21 +295,14 @@ class PasekaApp(App):
         status = "Свободно" if h_num == "" else self.spn_status.text
         comment = self.inp_comment.text.strip()
         conn = self.get_conn()
-        conn.execute(
-            "UPDATE hives SET hive_num=?, queen_year=?, mark_color=?, status=?, comment=? WHERE slot=?",
-            (h_num, q_year, m_col, status, comment, self.selected_slot),
-        )
+        conn.execute("UPDATE hives SET hive_num=?, queen_year=?, mark_color=?, status=?, comment=? WHERE slot=?", (h_num, q_year, m_col, status, comment, self.selected_slot))
         conn.commit()
         conn.close()
 
     def step_hive_slot(self, delta):
         self._write_current_hive_to_db()
         nxt = self.selected_slot + delta
-        if nxt < 1:
-            nxt = 100
-        elif nxt > 100:
-            nxt = 1
-        self.selected_slot = nxt
+        self.selected_slot = 100 if nxt < 1 else (1 if nxt > 100 else nxt)
         self.switch_tab("hive")
 
     def save_hive_card(self, *_):
@@ -431,34 +311,22 @@ class PasekaApp(App):
 
     def clear_hive_card(self, *_):
         conn = self.get_conn()
-        conn.execute(
-            "UPDATE hives SET hive_num='', queen_year='', mark_color='Без метки', status='Свободно', comment='' WHERE slot=?",
-            (self.selected_slot,),
-        )
+        conn.execute("UPDATE hives SET hive_num='', queen_year='', mark_color='Без метки', status='Свободно', comment='' WHERE slot=?", (self.selected_slot,))
         conn.commit()
         conn.close()
         self.switch_tab("overview")
-        def build_winter_tab(self):
+
+    def build_winter_tab(self):
         conn = self.get_conn()
         w_rows = conn.execute("SELECT w_slot, hive_num, frames FROM winter_slots ORDER BY w_slot ASC").fetchall()
-        status_map = {
-            r[0].strip(): r[1]
-            for r in conn.execute("SELECT hive_num, status FROM hives WHERE hive_num!=''").fetchall()
-        }
+        status_map = {r[0].strip(): r[1] for r in conn.execute("SELECT hive_num, status FROM hives WHERE hive_num!=''").fetchall()}
         last_t = conn.execute("SELECT temp_val, recorded_at FROM winter_temp ORDER BY id DESC LIMIT 1").fetchone()
         conn.close()
 
         fam_count = sum(1 for r in w_rows if r[1].strip() != "")
         frames_sum = sum(int(r[2]) for r in w_rows if r[1].strip() != "")
 
-        summary_lbl = Label(
-            text=f"Зимует семей: {fam_count} | Рамок: {frames_sum}",
-            size_hint_y=None,
-            height=dp(36),
-            color=(0.08, 0.14, 0.22, 1),
-            bold=True,
-            font_size=sp(16),
-        )
+        summary_lbl = Label(text=f"Зимует семей: {fam_count} | Рамок: {frames_sum}", size_hint_y=None, height=dp(36), color=(0.08, 0.14, 0.22, 1), bold=True, font_size=sp(16))
         with summary_lbl.canvas.before:
             Color(0.84, 0.90, 0.96, 1)
             s_rect = Rectangle(pos=summary_lbl.pos, size=summary_lbl.size)
@@ -477,8 +345,7 @@ class PasekaApp(App):
         self.content_area.add_widget(temp_row)
 
         last_txt = f"Посл: {last_t[0]} °C ({last_t[1]})" if last_t else "Посл: замеров температуры пока нет"
-        last_lbl = Label(text=last_txt, size_hint_y=None, height=dp(26), color=(0.12, 0.14, 0.18, 1), bold=True, font_size=sp(14.5))
-        self.content_area.add_widget(last_lbl)
+        self.content_area.add_widget(Label(text=last_txt, size_hint_y=None, height=dp(26), color=(0.12, 0.14, 0.18, 1), bold=True, font_size=sp(14.5)))
 
         scroll = ScrollView()
         grid = GridLayout(cols=3, spacing=dp(6), size_hint_y=None, row_default_height=dp(96), row_force_default=True)
@@ -487,23 +354,11 @@ class PasekaApp(App):
         for w_slot, h_num, frames in w_rows:
             hn_clean = h_num.strip()
             if hn_clean == "":
-                txt = f"Место #{w_slot}\n— пусто —"
-                bg = STATUS_COLORS["Свободно"]
+                txt, bg = f"Место #{w_slot}\n— пусто —", STATUS_COLORS["Свободно"]
             else:
                 st = status_map.get(hn_clean, "Норма")
-                txt = f"Место #{w_slot}\nУлей №{hn_clean}\nРамок: {frames}"
-                bg = STATUS_COLORS.get(st, STATUS_COLORS["Норма"])
-
-            btn = Button(
-                text=txt,
-                background_normal="",
-                background_color=bg,
-                color=(0.08, 0.1, 0.12, 1),
-                bold=True,
-                font_size=sp(13.5),
-                halign="center",
-                valign="middle",
-            )
+                txt, bg = f"Место #{w_slot}\nУлей №{hn_clean}\nРамок: {frames}", STATUS_COLORS.get(st, STATUS_COLORS["Норма"])
+            btn = Button(text=txt, background_normal="", background_color=bg, color=(0.08, 0.1, 0.12, 1), bold=True, font_size=sp(13.5), halign="center", valign="middle")
             btn.bind(size=lambda inst, val: setattr(inst, "text_size", (val[0] - dp(8), None)))
             btn.bind(on_release=lambda inst, ws=w_slot: self.open_winter_slot_popup(ws))
             grid.add_widget(btn)
@@ -515,9 +370,8 @@ class PasekaApp(App):
         val = self.inp_temp.text.strip()
         if not val:
             return
-        stamp = datetime.now().strftime("%d.%m.%Y")
         conn = self.get_conn()
-        conn.execute("INSERT INTO winter_temp (temp_val, recorded_at) VALUES (?, ?)", (val, stamp))
+        conn.execute("INSERT INTO winter_temp (temp_val, recorded_at) VALUES (?, ?)", (val, datetime.now().strftime("%d.%m.%Y")))
         conn.commit()
         conn.close()
         self.switch_tab("winter")
@@ -526,12 +380,10 @@ class PasekaApp(App):
         conn = self.get_conn()
         rows = conn.execute("SELECT id, temp_val, recorded_at FROM winter_temp ORDER BY id DESC").fetchall()
         conn.close()
-
         box = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(8))
         scroll = ScrollView()
         lst = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_y=None)
         lst.bind(minimum_height=lst.setter("height"))
-
         if not rows:
             lst.add_widget(Label(text="История замеров пуста", size_hint_y=None, height=dp(50), font_size=sp(15)))
         else:
@@ -543,7 +395,6 @@ class PasekaApp(App):
                 row_b.add_widget(lbl)
                 row_b.add_widget(del_b)
                 lst.add_widget(row_b)
-
                 def _del(inst, i=tid, rb=row_b):
                     c = self.get_conn()
                     c.execute("DELETE FROM winter_temp WHERE id=?", (i,))
@@ -551,14 +402,11 @@ class PasekaApp(App):
                     c.close()
                     lst.remove_widget(rb)
                     self.switch_tab("winter")
-
                 del_b.bind(on_release=_del)
-
         scroll.add_widget(lst)
         box.add_widget(scroll)
         close_b = Button(text="Закрыть", size_hint_y=None, height=dp(44), background_normal="", background_color=(0.35, 0.42, 0.48, 1), bold=True)
         box.add_widget(close_b)
-
         pop = Popup(title="История температуры в омшанике", content=box, size_hint=(0.9, 0.8))
         close_b.bind(on_release=pop.dismiss)
         pop.open()
@@ -567,26 +415,17 @@ class PasekaApp(App):
         conn = self.get_conn()
         cur_hive, cur_frames = conn.execute("SELECT hive_num, frames FROM winter_slots WHERE w_slot=?", (w_slot,)).fetchone()
         conn.close()
-
         box = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(8))
         box.add_widget(Label(text="Номер улья (или занесите из «Обзора»):", size_hint_y=None, height=dp(26), font_size=sp(14.5), bold=True))
-
         inp_h = TextInput(text=cur_hive, hint_text="Например: 41", multiline=False, size_hint_y=None, height=dp(44), font_size=sp(16))
         box.add_widget(inp_h)
-
         box.add_widget(Label(text="Количество рамок в улье на зимовку:", size_hint_y=None, height=dp(26), font_size=sp(14.5), bold=True))
-
         frames_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
         inp_f = TextInput(text=str(cur_frames) if cur_frames else "8", multiline=False, input_filter="int", font_size=sp(18), halign="center")
         btn_minus = Button(text="-1", size_hint_x=None, width=dp(56), background_normal="", background_color=(0.35, 0.42, 0.48, 1), bold=True, font_size=sp(18))
         btn_plus = Button(text="+1", size_hint_x=None, width=dp(56), background_normal="", background_color=(0.35, 0.42, 0.48, 1), bold=True, font_size=sp(18))
-
-        def _chg(delta):
-            v = int(inp_f.text) if inp_f.text.isdigit() else 0
-            inp_f.text = str(max(1, v + delta))
-
-        btn_minus.bind(on_release=lambda *_: _chg(-1))
-        btn_plus.bind(on_release=lambda *_: _chg(1))
+        btn_minus.bind(on_release=lambda *_: setattr(inp_f, "text", str(max(1, (int(inp_f.text) if inp_f.text.isdigit() else 0) - 1))))
+        btn_plus.bind(on_release=lambda *_: setattr(inp_f, "text", str((int(inp_f.text) if inp_f.text.isdigit() else 0) + 1)))
         frames_row.add_widget(btn_minus)
         frames_row.add_widget(inp_f)
         frames_row.add_widget(btn_plus)
@@ -598,7 +437,6 @@ class PasekaApp(App):
         btns.add_widget(b_save)
         btns.add_widget(b_free)
         box.add_widget(btns)
-
         pop = Popup(title=f"Омшаник: Место #{w_slot}", content=box, size_hint=(0.9, 0.52))
 
         def _save(*_):
@@ -625,60 +463,21 @@ class PasekaApp(App):
 
     def open_notes_popup(self, *_):
         layout = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(8))
-
-        today_str = datetime.now().strftime("%d.%m.%Y")
-        layout.add_widget(Label(
-            text=f"Сегодняшняя дата (автоматически): {today_str}",
-            size_hint_y=None,
-            height=dp(30),
-            color=(0.95, 0.95, 0.95, 1),
-            bold=True,
-            font_size=sp(14.5),
-        ))
-
-        self.note_input = TextInput(
-            hint_text="Введите текст заметки (погода, подкормка, облет, работы)...",
-            multiline=True,
-            size_hint_y=None,
-            height=dp(90),
-            font_size=sp(16),
-        )
+        layout.add_widget(Label(text=f"Сегодняшняя дата (автоматически): {datetime.now().strftime('%d.%m.%Y')}", size_hint_y=None, height=dp(30), color=(0.95, 0.95, 0.95, 1), bold=True, font_size=sp(14.5)))
+        self.note_input = TextInput(hint_text="Введите текст заметки (погода, подкормка, облет, работы)...", multiline=True, size_hint_y=None, height=dp(90), font_size=sp(16))
         layout.add_widget(self.note_input)
-
-        add_btn = Button(
-            text="Сохранить заметку",
-            size_hint_y=None,
-            height=dp(46),
-            background_normal="",
-            background_color=(0.20, 0.60, 0.36, 1),
-            color=(1, 1, 1, 1),
-            bold=True,
-            font_size=sp(16),
-        )
+        add_btn = Button(text="Сохранить заметку", size_hint_y=None, height=dp(46), background_normal="", background_color=(0.20, 0.60, 0.36, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(16))
         layout.add_widget(add_btn)
-
         scroll = ScrollView()
         self.notes_list_box = BoxLayout(orientation="vertical", spacing=dp(8), size_hint_y=None, padding=(0, dp(4)))
         self.notes_list_box.bind(minimum_height=self.notes_list_box.setter("height"))
         scroll.add_widget(self.notes_list_box)
         layout.add_widget(scroll)
-
-        close_btn = Button(
-            text="Закрыть",
-            size_hint_y=None,
-            height=dp(44),
-            background_normal="",
-            background_color=(0.35, 0.42, 0.48, 1),
-            color=(1, 1, 1, 1),
-            bold=True,
-            font_size=sp(16),
-        )
+        close_btn = Button(text="Закрыть", size_hint_y=None, height=dp(44), background_normal="", background_color=(0.35, 0.42, 0.48, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(16))
         layout.add_widget(close_btn)
-
         popup = Popup(title="Заметки пасечника", title_size=sp(18), content=layout, size_hint=(0.95, 0.90))
         add_btn.bind(on_release=self.add_new_note)
         close_btn.bind(on_release=popup.dismiss)
-
         self.refresh_notes_list()
         popup.open()
 
@@ -686,9 +485,8 @@ class PasekaApp(App):
         txt = self.note_input.text.strip()
         if not txt:
             return
-        auto_date = datetime.now().strftime("%d.%m.%Y")
         conn = self.get_conn()
-        conn.execute("INSERT INTO notes (note_date, note_text) VALUES (?, ?)", (auto_date, txt))
+        conn.execute("INSERT INTO notes (note_date, note_text) VALUES (?, ?)", (datetime.now().strftime("%d.%m.%Y"), txt))
         conn.commit()
         conn.close()
         self.note_input.text = ""
@@ -706,43 +504,24 @@ class PasekaApp(App):
         conn = self.get_conn()
         notes = conn.execute("SELECT id, note_date, note_text FROM notes ORDER BY id DESC").fetchall()
         conn.close()
-
         if not notes:
-            self.notes_list_box.add_widget(
-                Label(
-                    text="Заметок пока нет.\nНапишите первую запись выше и нажмите «Сохранить заметку».",
-                    size_hint_y=None,
-                    height=dp(70),
-                    color=(0.85, 0.85, 0.85, 1),
-                    font_size=sp(15),
-                    halign="center",
-                )
-            )
+            self.notes_list_box.add_widget(Label(text="Заметок пока нет.\nНапишите первую запись выше и нажмите «Сохранить заметку».", size_hint_y=None, height=dp(70), color=(0.85, 0.85, 0.85, 1), font_size=sp(15), halign="center"))
             return
-
         for nid, ndate, ntext in notes:
             card = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(4), size_hint_y=None)
             with card.canvas.before:
                 Color(0.96, 0.97, 0.98, 1)
                 bg_rect = Rectangle(pos=card.pos, size=card.size)
             card.bind(pos=lambda inst, val, r=bg_rect: setattr(r, "pos", val), size=lambda inst, val, r=bg_rect: setattr(r, "size", val))
-
             top_row = BoxLayout(size_hint_y=None, height=dp(32))
             date_lbl = Label(text=f"Дата: {ndate}", color=(0.12, 0.28, 0.48, 1), bold=True, font_size=sp(18.5), halign="left", valign="middle")
             date_lbl.bind(size=lambda inst, val: setattr(inst, "text_size", val))
-
             del_btn = Button(text="✕", size_hint_x=None, width=dp(36), background_normal="", background_color=(0.85, 0.32, 0.32, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(15))
             del_btn.bind(on_release=lambda inst, i=nid: self.delete_note(i))
-
             top_row.add_widget(date_lbl)
             top_row.add_widget(del_btn)
-
             body_lbl = Label(text=ntext, color=(0.1, 0.12, 0.14, 1), font_size=sp(15.5), halign="left", valign="top", size_hint_y=None)
-            body_lbl.bind(
-                width=lambda inst, val: setattr(inst, "text_size", (val, None)),
-                texture_size=lambda inst, val: setattr(inst, "height", max(dp(28), val[1] + dp(6))),
-            )
-
+            body_lbl.bind(width=lambda inst, val: setattr(inst, "text_size", (val, None)), texture_size=lambda inst, val: setattr(inst, "height", max(dp(28), val[1] + dp(6))))
             card.add_widget(top_row)
             card.add_widget(body_lbl)
             card.height = dp(78)
@@ -751,20 +530,13 @@ class PasekaApp(App):
 
     def export_backup(self, *_):
         try:
-            target_dir = "/storage/emulated/0/Download"
-            if not os.path.exists(target_dir):
-                target_dir = os.path.expanduser("~")
-            stamp = datetime.now().strftime("%Y%m%d_%H%M")
-            csv_path = os.path.join(target_dir, f"paseka_backup_{stamp}.csv")
-
+            target_dir = "/storage/emulated/0/Download" if os.path.exists("/storage/emulated/0/Download") else os.path.expanduser("~")
+            csv_path = os.path.join(target_dir, f"paseka_backup_{datetime.now().strftime('%Y%m%d_%H%M')}.csv")
             conn = self.get_conn()
-            hives = conn.execute(
-                "SELECT slot, hive_num, queen_year, mark_color, status, comment FROM hives WHERE hive_num!='' ORDER BY slot ASC"
-            ).fetchall()
+            hives = conn.execute("SELECT slot, hive_num, queen_year, mark_color, status, comment FROM hives WHERE hive_num!='' ORDER BY slot ASC").fetchall()
             winters = conn.execute("SELECT w_slot, hive_num, frames FROM winter_slots WHERE hive_num!='' ORDER BY w_slot ASC").fetchall()
             notes = conn.execute("SELECT note_date, note_text FROM notes ORDER BY id DESC").fetchall()
             conn.close()
-
             with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
                 writer = csv.writer(f, delimiter=";")
                 writer.writerow(["Место", "Номер улья", "Год матки", "Цвет метки", "Статус", "Заметка"])
@@ -778,13 +550,10 @@ class PasekaApp(App):
                 writer.writerow(["Дата заметки", "Текст заметки"])
                 for n in notes:
                     writer.writerow([n[0], n[1]])
-
             msg = f"Резервная копия сохранена:\n{csv_path}"
         except Exception as e:
             msg = f"Ошибка сохранения: {e}"
-
-        popup = Popup(title="Резервная копия", content=Label(text=msg, halign="center"), size_hint=(0.88, 0.35))
-        popup.open()
+        Popup(title="Резервная копия", content=Label(text=msg, halign="center"), size_hint=(0.88, 0.35)).open()
 
 if __name__ == "__main__":
     PasekaApp().run()
