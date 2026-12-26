@@ -181,7 +181,7 @@ class PasekaApp(App):
             self.build_hive_tab()
         elif tab_name == "winter":
             self.build_winter_tab()
-        def build_overview_tab(self):
+            def build_overview_tab(self):
         conn = self.get_conn()
         rows = conn.execute("SELECT slot, hive_num, queen_year, status FROM hives ORDER BY slot ASC").fetchall()
         winter_hives = {r[0].strip() for r in conn.execute("SELECT hive_num FROM winter_slots WHERE hive_num!=''").fetchall()}
@@ -438,7 +438,7 @@ class PasekaApp(App):
         conn.commit()
         conn.close()
         self.switch_tab("overview")
-    def build_winter_tab(self):
+        def build_winter_tab(self):
         conn = self.get_conn()
         w_rows = conn.execute("SELECT w_slot, hive_num, frames FROM winter_slots ORDER BY w_slot ASC").fetchall()
         status_map = {
