@@ -40,11 +40,11 @@ class PasekaApp(App):
         self.db_path = os.path.join(self.user_data_dir, "paseka_100.db")
         self.init_db()
 
-        root = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(8))
+        root = BoxLayout(orientation="vertical", padding=dp(8), spacing=dp(6))
         header_btn = Button(
             text="ЖУРНАЛ ПАСЕКИ (100)",
             size_hint_y=None,
-            height=dp(52),
+            height=dp(48),
             background_normal="",
             background_color=(0.18, 0.34, 0.49, 1),
             color=(1, 1, 1, 1),
@@ -54,7 +54,7 @@ class PasekaApp(App):
         header_btn.bind(on_release=self.open_notes_popup)
         root.add_widget(header_btn)
 
-        tabs_box = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6))
+        tabs_box = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(6))
         self.btn_tab_overview = Button(text="Обзор (100)", background_normal="", bold=True, font_size=sp(16))
         self.btn_tab_hive = Button(text="Улей", background_normal="", bold=True, font_size=sp(16))
         self.btn_tab_winter = Button(text="Омшаник", background_normal="", bold=True, font_size=sp(16))
@@ -66,13 +66,13 @@ class PasekaApp(App):
         tabs_box.add_widget(self.btn_tab_winter)
         root.add_widget(tabs_box)
 
-        self.content_area = BoxLayout(orientation="vertical", spacing=dp(6))
+        self.content_area = BoxLayout(orientation="vertical", spacing=dp(5))
         root.add_widget(self.content_area)
 
         backup_btn = Button(
             text="Резервная копия базы",
             size_hint_y=None,
-            height=dp(48),
+            height=dp(44),
             background_normal="",
             background_color=(0.35, 0.42, 0.48, 1),
             color=(1, 1, 1, 1),
@@ -239,13 +239,13 @@ class PasekaApp(App):
         conn.close()
 
         scroll = ScrollView()
-        form = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(6), size_hint_y=None)
+        form = BoxLayout(orientation="vertical", spacing=dp(4), padding=(dp(6), dp(2)), size_hint_y=None)
         form.bind(minimum_height=form.setter("height"))
 
-        nav_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
-        btn_prev = Button(text="< Пред.", size_hint_x=0.30, background_normal="", background_color=(0.35, 0.42, 0.48, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(15.5))
-        lbl_slot = Label(text=f"Место #{self.selected_slot}", size_hint_x=0.40, color=(0.12, 0.22, 0.35, 1), bold=True, font_size=sp(18))
-        btn_next = Button(text="След. >", size_hint_x=0.30, background_normal="", background_color=(0.35, 0.42, 0.48, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(15.5))
+        nav_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
+        btn_prev = Button(text="< Пред.", size_hint_x=0.30, background_normal="", background_color=(0.35, 0.42, 0.48, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(15))
+        lbl_slot = Label(text=f"Место #{self.selected_slot}", size_hint_x=0.40, color=(0.12, 0.22, 0.35, 1), bold=True, font_size=sp(17.5))
+        btn_next = Button(text="След. >", size_hint_x=0.30, background_normal="", background_color=(0.35, 0.42, 0.48, 1), color=(1, 1, 1, 1), bold=True, font_size=sp(15))
         btn_prev.bind(on_release=lambda *_: self.step_hive_slot(-1))
         btn_next.bind(on_release=lambda *_: self.step_hive_slot(1))
         nav_row.add_widget(btn_prev)
@@ -254,26 +254,26 @@ class PasekaApp(App):
         form.add_widget(nav_row)
 
         form.add_widget(self._field_label("Номер улья:"))
-        self.inp_hive_num = TextInput(text=h_num, multiline=False, size_hint_y=None, height=dp(44), font_size=sp(16))
+        self.inp_hive_num = TextInput(text=h_num, multiline=False, size_hint_y=None, height=dp(38), font_size=sp(15.5))
         form.add_widget(self.inp_hive_num)
 
         form.add_widget(self._field_label("Год матки:"))
-        self.inp_queen_year = TextInput(text=q_year, multiline=False, size_hint_y=None, height=dp(44), font_size=sp(16))
+        self.inp_queen_year = TextInput(text=q_year, multiline=False, size_hint_y=None, height=dp(38), font_size=sp(15.5))
         form.add_widget(self.inp_queen_year)
 
         form.add_widget(self._field_label("Цвет метки:"))
-        self.spn_mark = Spinner(text=m_col if m_col in MARK_COLORS_LIST else "Без метки", values=MARK_COLORS_LIST, size_hint_y=None, height=dp(46), font_size=sp(16), background_normal="", background_color=(0.35, 0.42, 0.48, 1))
+        self.spn_mark = Spinner(text=m_col if m_col in MARK_COLORS_LIST else "Без метки", values=MARK_COLORS_LIST, size_hint_y=None, height=dp(40), font_size=sp(15.5), background_normal="", background_color=(0.35, 0.42, 0.48, 1))
         form.add_widget(self.spn_mark)
 
         form.add_widget(self._field_label("Статус семьи:"))
-        self.spn_status = Spinner(text=status if status in STATUS_LIST else "Норма", values=STATUS_LIST, size_hint_y=None, height=dp(46), font_size=sp(16), background_normal="", background_color=(0.35, 0.42, 0.48, 1))
+        self.spn_status = Spinner(text=status if status in STATUS_LIST else "Норма", values=STATUS_LIST, size_hint_y=None, height=dp(40), font_size=sp(15.5), background_normal="", background_color=(0.35, 0.42, 0.48, 1))
         form.add_widget(self.spn_status)
 
         form.add_widget(self._field_label("Заметки:"))
-        self.inp_comment = TextInput(text=comment, multiline=True, size_hint_y=None, height=dp(95), font_size=sp(15))
+        self.inp_comment = TextInput(text=comment, multiline=True, size_hint_y=None, height=dp(54), font_size=sp(14.5))
         form.add_widget(self.inp_comment)
 
-        btn_row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        btn_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8), padding=(0, dp(2)))
         save_btn = Button(text="Сохранить", background_normal="", background_color=(0.20, 0.60, 0.36, 1), bold=True, font_size=sp(16))
         clear_btn = Button(text="Очистить", background_normal="", background_color=(0.82, 0.30, 0.30, 1), bold=True, font_size=sp(16))
         save_btn.bind(on_release=self.save_hive_card)
@@ -286,7 +286,7 @@ class PasekaApp(App):
         self.content_area.add_widget(scroll)
 
     def _field_label(self, text):
-        return Label(text=text, size_hint_y=None, height=dp(26), color=(0.15, 0.18, 0.22, 1), bold=True, font_size=sp(14))
+        return Label(text=text, size_hint_y=None, height=dp(21), color=(0.15, 0.18, 0.22, 1), bold=True, font_size=sp(13.5))
 
     def _write_current_hive_to_db(self):
         h_num = self.inp_hive_num.text.strip()
